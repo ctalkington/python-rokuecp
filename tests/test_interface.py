@@ -1046,6 +1046,43 @@ async def test_get_tv_channels_no_channels(aresponses: ResponsesMockServer) -> N
 
 
 @pytest.mark.asyncio
+async def test_get_tv_channels_unsupported(aresponses: ResponsesMockServer) -> None:
+    """Test _get_tv_channels returns no channels when the device has no tuner."""
+    aresponses.add(
+        MATCH_HOST,
+        "/query/tv-channels",
+        "GET",
+        aresponses.Response(status=400, text=""),
+    )
+
+    async with ClientSession() as session:
+        client = Roku(HOST, session=session)
+        res = await client._get_tv_channels()
+        assert isinstance(res, list)
+        assert len(res) == 0
+
+    aresponses.assert_plan_strictly_followed()
+
+
+@pytest.mark.asyncio
+async def test_get_tv_channels_server_error(aresponses: ResponsesMockServer) -> None:
+    """Test _get_tv_channels still raises on server errors."""
+    aresponses.add(
+        MATCH_HOST,
+        "/query/tv-channels",
+        "GET",
+        aresponses.Response(status=500, text=""),
+    )
+
+    async with ClientSession() as session:
+        client = Roku(HOST, session=session)
+        with pytest.raises(RokuError):
+            await client._get_tv_channels()
+
+    aresponses.assert_plan_strictly_followed()
+
+
+@pytest.mark.asyncio
 async def test_get_tv_channels_single_channel(aresponses: ResponsesMockServer) -> None:
     """Test _get_tv_channels method is handled correctly with single channel."""
     aresponses.add(

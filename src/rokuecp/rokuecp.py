@@ -516,7 +516,18 @@ class Roku:
             RokuError: Received an unexpected response from the Roku device.
 
         """
-        res = await self._request("/query/tv-channels")
+        try:
+            res = await self._request("/query/tv-channels")
+        except RokuConnectionError:
+            raise
+        except RokuError as exception:
+            # Some devices report is-tv=true but have no tuner (e.g. Roku
+            # projectors) and reject this query with an HTTP 4xx error.
+            details = exception.args[1] if len(exception.args) > 1 else {}
+            status = details.get("status-code") if isinstance(details, dict) else None
+            if isinstance(status, int) and 400 <= status < 500:
+                return []
+            raise
 
         if not isinstance(res, dict) or "tv-channels" not in res:
             raise RokuError("Roku device returned a malformed result (tv-channels)")
